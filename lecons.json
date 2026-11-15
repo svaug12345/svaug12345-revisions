@@ -1,6 +1,6 @@
 {
   "maj": "15/11/2026",
-  "versionApp": "1.27.2",
+  "versionApp": "1.28.0",
 
   "enfants": [
     {"id": "tom", "nom": "Tom", "avatar": "avatars/tom.svg", "couleur": "#22c55e", "age": 6, "coachLangues": {"en": 1, "de": 1, "es": 1}},
@@ -33,7 +33,7 @@
   },
 
   "coachLangues": {
-    "_explication": "Coach de langues (agent ElevenLabs à part, anglais / allemand / espagnol). Visible pour les enfants qui ont \"coachLangues\" dans leur profil (niveau de départ 1 à 6 par langue). Le coach propose de monter d'un cran quand c'est réussi ; le nouveau niveau est gardé dans le téléphone. {prenom} et {niveau} sont remplacés dans les messages d'accueil (bonjourDebutant : niveaux 1-2, bonjour : niveau 3 et plus). Le coach parle le plus possible dans la langue à apprendre, le français ne sert qu'à débloquer..",
+    "_explication": "Coach de langues (agent ElevenLabs à part, anglais / allemand / espagnol). Visible pour les enfants qui ont \"coachLangues\" dans leur profil (niveau de départ 1 à 6 par langue). Le coach propose de monter d'un cran quand c'est réussi ; le nouveau niveau est gardé dans le téléphone. {prenom} et {niveau} sont remplacés dans les messages d'accueil (bonjourDebutant : niveaux 1-2, bonjour : niveau 3 et plus). Le coach fait pratiquer dans la langue à apprendre et explique en français (consignes, mots nouveaux, corrections), d'autant plus que le niveau est bas.",
     "agentId": "agent_4301m6vtnfm4e73tpsgs9aemv598",
     "langues": {
       "en": {"libelle": "Anglais", "nom": "anglais", "drapeau": "🇬🇧", "couleur": "#2563eb",
@@ -47,12 +47,12 @@
         "bonjour": "¡Hola {prenom}! Soy Alex, tu coach de español. Estás en el nivel {niveau}. ¿Tienes un tema en mente o te propongo uno?"}
     },
     "niveaux": [
-      "Niveau 1, premiers mots : saluer, couleurs, nombres jusqu'à vingt, animaux, objets de la maison. Tu parles dans la langue étrangère avec des phrases de trois ou quatre mots, très lentement, et tu fais répéter. Le français seulement en un ou deux mots pour débloquer, puis tu reviens tout de suite à la langue.",
-      "Niveau 2, petites phrases : se présenter, dire son âge, ce qu'on aime ou pas, décrire sa famille, questions très simples. Tout dans la langue étrangère avec des phrases courtes et lentes ; le français seulement si l'enfant bloque deux fois.",
-      "Niveau 3, petite conversation : l'école, les loisirs, la journée, la météo, faire des courses, au présent. Tout dans la langue étrangère ; si l'enfant bloque, reformule plus simplement dans la langue avant de passer au français.",
-      "Niveau 4, raconter : le week-end, les vacances, un film, des projets, avec le passé et le futur. Tout dans la langue étrangère, des phrases plus longues.",
-      "Niveau 5, discuter : donner son avis et le justifier, comparer, imaginer avec « si… », jeux de rôle plus libres. Tout dans la langue étrangère, sans traduction.",
-      "Niveau 6, débattre : sujets de société, nuances, connecteurs logiques, expressions idiomatiques, reformuler avec élégance. Tout dans la langue étrangère, au rythme naturel, sans traduction."
+      "Niveau 1, premiers mots : saluer, couleurs, nombres jusqu'à vingt, animaux, objets de la maison. Les mots et phrases à apprendre en langue étrangère (trois ou quatre mots, très lentement, à faire répéter) ; les consignes et les explications en français, simples et rassurantes. Beaucoup d'encouragements.",
+      "Niveau 2, petites phrases : se présenter, dire son âge, ce qu'on aime ou pas, décrire sa famille, questions très simples. Les échanges en langue étrangère avec des phrases courtes et lentes ; tu expliques en français le sens des mots nouveaux, les consignes et les corrections.",
+      "Niveau 3, petite conversation : l'école, les loisirs, la journée, la météo, faire des courses, au présent. La conversation en langue étrangère ; une courte explication en français pour une règle, un mot nouveau ou une correction, puis retour à la langue.",
+      "Niveau 4, raconter : le week-end, les vacances, un film, des projets, avec le passé et le futur. Presque tout en langue étrangère, des phrases plus longues ; le français pour expliquer une règle (temps du passé, futur) ou si l'enfant bloque.",
+      "Niveau 5, discuter : donner son avis et le justifier, comparer, imaginer avec « si… », jeux de rôle plus libres. Tout en langue étrangère ; le français seulement pour une nuance difficile ou si l'enfant le demande.",
+      "Niveau 6, débattre : sujets de société, nuances, connecteurs logiques, expressions idiomatiques, reformuler avec élégance. Tout en langue étrangère, au rythme naturel ; le français seulement si l'enfant le demande."
     ]
   },
 

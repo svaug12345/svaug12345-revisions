@@ -1492,3 +1492,26 @@ body.mode-parent header { background: #5b21b6; }
 /* v1.26.0 : jeu caché — progression vers la prochaine recharge, boutons inactifs juste après la fin */
 .jeu-progres { display: block; margin-top: 6px; color: #7c3aed; font-weight: 800; }
 .jeu-message button:disabled { opacity: .5; }
+
+/* ---- CONSIGNE ≠ PHRASE À COMPLÉTER (v1.28.0) ----
+   La consigne (ce qu'il faut faire) : petite ligne grise avec ✏️.
+   La phrase à compléter : grande, dans un encadré à la couleur de la question, avec une barre à gauche.
+   L'indice éventuel : en petit sous la phrase. */
+.enonce-double { flex-direction: column; align-items: stretch; gap: 8px; }
+.enonce p.enonce-consigne { font-size: 1.05rem; font-weight: 700; color: var(--doux); line-height: 1.35; }
+.enonce p.enonce-phrase {
+  font-size: 1.35rem; font-weight: 800; line-height: 1.45; padding: 12px 14px;
+  border-left: 5px solid var(--teinte, var(--principal)); border-radius: 12px;
+  background: color-mix(in srgb, var(--teinte, var(--principal)) 9%, white);
+}
+.enonce p.enonce-question { margin-top: 4px; }   /* la question posée sur la phrase lue : style normal de l'énoncé */
+.enonce p.enonce-indice { font-size: .95rem; font-weight: 600; color: var(--doux); font-style: italic; }
+
+/* 🎮 Bandeau « dernière partie » (v1.28.0) : posé PAR-DESSUS le jeu (position absolue)
+   pour ne pas changer la taille du canvas pendant la partie. */
+.jeu-derniere { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%);
+  width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 99px; text-align: center;
+  background: #f59e0b; color: #1f2937; font-weight: 900; font-size: .95rem; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  pointer-events: none; animation: pop .4s ease-out; }
+/* 🎮 Bouton du jeu à la fin d'un quiz */
+.btn-jeu { background: #7c3aed; color: #fff; border-color: #7c3aed; }

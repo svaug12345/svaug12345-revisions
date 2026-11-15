@@ -65,6 +65,13 @@ Hébergée sur GitHub Pages, comme Lecteur QR.
 | **Carte mémo** — l'enfant dit s'il savait | `{ "type": "carte", "recto": "7 × 7", "verso": "49" }` |
 
 Options pour toutes les activités : `"explication"` (affichée après la réponse, 💡) et `"consigne"`.
+
+**Consigne ≠ phrase à compléter (v1.28.0).** Pour un QCM ou une réponse à taper qui fait compléter une phrase,
+écrire la consigne À PART dans `"consigne"` et seulement la phrase dans `"question"` :
+`{ "type": "qcm", "consigne": "Choisis le bon pronom", "question": "… mangeons une pomme.", "choix": ["Nous", "Vous", "Ils"] }`.
+L'appli affiche alors ✏️ la consigne en petit et la phrase dans un encadré coloré. Les anciennes questions écrites
+d'un bloc (« Écris le mot qui manque : « de tous … » », « « La nuit … » (venir, au passé simple) ») sont découpées
+automatiquement. Pour les textes à trous, paires, ordre et cartes, la consigne s'affiche aussi en petit, à part.
 Pour le mode coup de pouce : `"niveau"` (1 facile, 2 moyen — par défaut, 3 difficile) et `"indice"` (🔎 montré avant le 2e essai).
 
 Option de la réponse à taper : `"strict": true` → les accents comptent (pour la dictée, la conjugaison…). Sans elle, « cotes » = « côtés ».
@@ -191,8 +198,10 @@ et propose de revoir celles qui restent.
 
 ## 📦 Archiver une leçon
 
+- **Réservé aux parents** (v1.28.0) : les boutons 📦 et 📤 n'apparaissent qu'en **mode parent** (picto à côté de l'avatar).
+  En mode enfant, impossible de faire disparaître une leçon.
 - Sur un **parcours**, la petite boîte 📦 à droite du titre archive **tout le parcours** d'un coup (depuis la v1.22.0).
-- Sur la fiche d'une leçon : bouton **« 📦 Archiver cette leçon »**. Elle disparaît de la liste et va dans
+- Dans le guide parent d'une leçon : bouton **« 📦 Archiver cette leçon »**. Elle disparaît de la liste et va dans
   **« 📦 Leçons archivées »** (en bas, replié), d'où on peut la **ressortir** 📤.
 - Ce choix est gardé **dans l'appareil** (le téléphone et le PC ont chacun le leur).
 - Pour archiver une leçon pour tout le monde, Papa peut ajouter `"archive": true` à la leçon dans `lecons.json`
@@ -400,8 +409,11 @@ en changeant d'enfant et à la réouverture de l'appli.
 
 ## 🎮 Jeu caché « La Tour » (depuis la v1.25.0)
 Toucher **3 fois** le titre « Leçons de … » ouvre un jeu : lâcher des blocs pile sur la tour (ce qui dépasse est coupé).
-**1 minute** de jeu (v1.26.0), puis il faut **finir une série complète** (toutes les étapes d'un parcours réussies,
-ou une leçon simple) pour recharger 1 minute. L'écran de fin garde ses boutons inactifs 1,5 s (anti-clics en rafale). Le meilleur score est gardé par enfant
+Le temps se gagne en révisant (v1.28.0) : **1 minute** par **nouvelle** leçon ou nouvelle étape de parcours réussie
+(≥ 1 ⭐) — refaire une leçon déjà réussie ne rapporte rien. Quand **tout** est fait : **3 minutes**, une dernière fois,
+puis plus rien jusqu'à l'arrivée d'une nouvelle leçon. Un bouton **🎮 Jouer à La Tour** apparaît à la fin d'un quiz
+s'il reste du temps. Si le temps s'écoule pendant une partie, elle n'est **pas coupée** : bandeau « 🏁 Dernière partie
+avant la reprise », puis retour aux révisions quand la tour tombe. L'écran de fin garde ses boutons inactifs 1,5 s (anti-clics en rafale). Le meilleur score est gardé par enfant
 (clé `revisions-jeu` du stockage de l'appareil).
 
 ## 🧒 Profil d'un enfant

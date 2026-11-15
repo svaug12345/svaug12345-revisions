@@ -173,7 +173,7 @@ function enregistrerScore(idEnfant, idLecon, etoiles, pourcentage, ratees = []) 
 
 /* --- Archives : leçons rangées (plus affichées dans la liste principale) ---
    Par défaut, une leçon est archivée si lecons.json contient "archive": true.
-   L'enfant (ou Papa) peut archiver / désarchiver depuis l'appli : ce choix est
+   Un parent (en MODE PARENT seulement, depuis la v1.28.0) peut archiver / désarchiver depuis l'appli : ce choix est
    gardé dans le téléphone et passe AVANT la valeur du fichier.
    Structure : { gaby: { "id-lecon": true (archivée) / false (sortie des archives) } } */
 const CLE_ARCHIVES = 'revisions-archives';
@@ -343,7 +343,7 @@ function lireAVoixHaute(textes, { lent = false, vitesse } = {}) {
 
 /** Ce qui est lu pour une question : l'énoncé (ou "dire"), puis les réponses d'un QCM dans l'ordre affiché. */
 function textesQuestion(act, zone) {
-  const enonce = act.dire || [act.question, act.affirmation, act.consigne,
+  const enonce = act.dire || [act.consigne, act.question, act.affirmation,  // la consigne d'abord (v1.28.0)
     act.texte && act.texte.replace(/\[[^\]]*\]/g, '…'), act.recto].filter(Boolean).join('. ');
   // "lireChoix": false quand la question teste justement la lecture des réponses
   const choix = act.type === 'qcm' && act.lireChoix !== false && !act.dire
@@ -708,9 +708,11 @@ function raccrocherAlex() {
    - les descriptions des niveaux sont dans lecons.json > "coachLangues" > "niveaux".
 
    Agent ElevenLabs à part (pas le même qu'Alex des leçons) : son identifiant est dans
-   lecons.json > "coachLangues" > "agentId". La conversation est TOUJOURS réglée dans la
-   langue étrangère (reconnaissance vocale et accueil) : le coach parle le plus possible
-   la langue à apprendre, même au niveau 1 ; le français ne sert qu'à débloquer.
+   lecons.json > "coachLangues" > "agentId". La conversation est réglée dans la langue
+   étrangère (reconnaissance vocale et accueil) : on PRATIQUE dans la langue à apprendre,
+   mais depuis la v1.28.0 le coach EXPLIQUE aussi en français (consignes, mots nouveaux,
+   corrections), accompagne pas à pas et s'adapte : beaucoup de français aux niveaux 1-2,
+   presque plus aux niveaux 5-6 (consignes dans ElevenLabs + descriptions des niveaux).
    ------------------------------------------------------------------------- */
 
 const CLE_NIVEAUX = 'revisions-niveaux-langues'; // { gaby: { en: 4, de: 2 }, … } dans le téléphone
@@ -983,7 +985,8 @@ function afficherLecons() {
             el('span', { class: 'infos' }, el('b', {}, l.parcours),
               el('small', { class: 'date-ajout' }, pluriel(serieDe(enfant.id, l).length, 'étape'))))
           : carteLecon(l, 'archivee'),
-        el('button', {
+        // 📤 Ressortir : seulement en mode parent (v1.28.0)
+        !modeParent() ? null : el('button', {
           class: 'btn-petit', title: 'Remettre dans mes leçons',
           onclick: () => { archiverSerie(enfant.id, l, false); afficherLecons(); toast('📤 Remis dans tes leçons'); },
         }, '📤 Ressortir')))))) : null;
@@ -1690,9 +1693,9 @@ function questionReponse(a) {
   const net = (t) => sansMots(String(t ?? ''));
   const liste = (x) => (Array.isArray(x) ? x : [x]).map(net);
   switch (a.type) {
-    case 'qcm': return { q: net(a.question), r: net(a.choix?.[0]) };
+    case 'qcm': return { q: (a.consigne ? net(a.consigne) + ' : ' : '') + net(a.question), r: net(a.choix?.[0]) };
     case 'vraifaux': return { q: `Vrai ou faux : « ${net(a.affirmation)} »`, r: (a.reponse ? 'Vrai' : 'Faux') + (a.explication ? ` — ${net(a.explication)}` : '') };
-    case 'saisie': return { q: net(a.question), r: liste(a.reponse)[0] };
+    case 'saisie': return { q: (a.consigne ? net(a.consigne) + ' : ' : '') + net(a.question), r: liste(a.reponse)[0] };
     case 'trous': return { q: `Complète : ${net(a.texte).replace(/\[[^\]]+\]/g, '…')}`, r: [...net(a.texte).matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]).join(' · ') };
     case 'paires': return { q: `${net(a.consigne || 'Associe')} : ${(a.paires || []).map((p) => net(p[0])).join(', ')}`, r: (a.paires || []).map((p) => `${net(p[0])} → ${net(p[1])}`).join(' · ') };
     case 'ordre': return { q: net(a.consigne || 'Remets dans l’ordre'), r: liste(a.elements).join(' → ') };
@@ -1831,27 +1834,69 @@ function guideParent(lecon) {
     el('div', { class: 'gp-actions' },
       lecon.activites?.length ? el('button', { class: 'btn-principal', onclick: () => { modeParentPour = ''; aller(lancerQuiz, lecon); } },
         `🧒 Lui passer le téléphone : quiz (${pluriel(lecon.activites.length, 'question')})`) : null,
-      etat.donnees.envoi?.url ? el('button', { class: 'btn-secondaire', onclick: () => ouvrirAjustement(lecon) }, '🛠️ Demander un ajustement') : null));
+      etat.donnees.envoi?.url ? el('button', { class: 'btn-secondaire', onclick: () => ouvrirAjustement(lecon) }, '🛠️ Demander un ajustement') : null,
+      boutonArchiveParent(lecon)));
+}
+
+/** 📦 Archiver / ressortir une leçon : RÉSERVÉ AUX PARENTS depuis la v1.28.0 (avant, l'enfant pouvait
+    archiver lui-même une leçon « qu'il connaît » et la faire disparaître de sa liste). On archive toujours
+    toute la SÉRIE (le parcours entier), pas seulement cette étape. */
+function boutonArchiveParent(lecon) {
+  if (!etat.enfant || !modeParent()) return null;
+  const archivee = estArchivee(etat.enfant.id, lecon);
+  return el('button', {
+    class: 'btn-secondaire btn-archive',
+    onclick: () => {
+      archiverSerie(etat.enfant.id, lecon, !archivee);
+      if (!archivee) { toast(lecon.parcours ? '📦 Série archivée' : '📦 Leçon archivée'); history.back(); } // retour à la liste
+      else { afficherLecon(lecon); toast('📤 Remis dans la liste'); }
+    },
+  }, archivee
+    ? (lecon.parcours ? '📤 Ressortir toute la série des archives' : '📤 Ressortir cette leçon des archives')
+    : (lecon.parcours ? `📦 Archiver toute la série « ${lecon.parcours} »` : '📦 Archiver cette leçon'));
 }
 
 /* ---- 🎮 JEU CACHÉ : « LA TOUR » ----
-   Easter egg : toucher 3 fois de suite le titre « Leçons de … » ouvre un petit jeu.
+   Easter egg : toucher 3 fois de suite le titre « Leçons de … » ouvre un petit jeu
+   (et, depuis la v1.28.0, un bouton « 🎮 » apparaît aussi à la fin d'un quiz quand il reste du temps).
    Règle : un bloc glisse de gauche à droite ; on touche l'écran pour le lâcher sur la tour.
    La partie qui dépasse est coupée : le bloc suivant est plus étroit. Un lâcher pile au bon
    endroit (« Parfait ! ») ne coupe rien. La partie s'arrête quand on rate complètement la tour.
    - Le score = la hauteur de la tour ; le meilleur score est gardé (par enfant).
-   - 1 minute de jeu, puis il faut finir une SÉRIE COMPLÈTE (toutes les étapes d'un parcours, ou une
-     leçon simple) pour recharger 1 minute (v1.26.0 ; avant : 2 min par quiz).
+   - Le temps de jeu se GAGNE en révisant (v1.28.0) :
+       • chaque NOUVELLE leçon réussie (≥ 1 ⭐) — une leçon simple OU une étape d'un parcours — donne 1 minute ;
+       • refaire une leçon déjà réussie ne donne rien : il faut en terminer une nouvelle ;
+       • quand l'enfant a TOUT fait, il gagne 3 minutes une dernière fois… et ensuite on arrête
+         (le jeu revient quand une nouvelle leçon arrive).
+   - Quand le temps est écoulé PENDANT une partie, on ne la coupe pas : c'est la « dernière partie
+     avant la reprise », elle se termine normalement (v1.28.0 ; avant, la tour s'arrêtait net).
    Tout est dessiné dans un <canvas> ; le temps ne s'écoule que pendant qu'on joue. */
 
-const CLE_JEU = 'revisions-jeu';          // { gaby: { meilleur: 23, resteMs: 120000 } }
-const TEMPS_JEU = 60 * 1000;
+const CLE_JEU = 'revisions-jeu';     // { gaby: { meilleur: 23, resteMs: 60000, recompensees: ["id", …], bonusFinal: false } }
+const TEMPS_JEU = 60 * 1000;         // 1 minute par nouvelle leçon réussie
+const TEMPS_FINAL = 3 * 60 * 1000;   // 3 minutes quand tout est fait (une seule fois)
 
-// faites = leçons réussies (≥ 1 ⭐) depuis la dernière recharge ; resteMs plafonné à 1 min
-// (un ancien stock de 2 min, d'avant la v1.26.0, est ramené à 1 min)
+/** Les leçons qui peuvent encore rapporter du temps : pas archivées, avec un quiz, jamais récompensées. */
+function leconsARecompenser(id, recompensees) {
+  return leconsDe(id).filter((l) => !estArchivee(id, l) && l.activites?.length && !recompensees.includes(l.id));
+}
+
+/* État du jeu d'un enfant.
+   recompensees = les leçons qui ont déjà rapporté du temps (ou qui étaient déjà réussies avant la v1.28.0).
+   Migration : la première fois, on y met toutes les leçons qui ont déjà des étoiles — elles ne
+   rapporteront donc plus rien. Si l'enfant avait déjà TOUT fait, il reçoit ses 3 minutes finales. */
 function etatJeuDe(id) {
-  const e = { meilleur: 0, resteMs: TEMPS_JEU, faites: [], ...(lireStock(CLE_JEU, {})[id] || {}) };
-  e.resteMs = Math.min(e.resteMs, TEMPS_JEU);
+  const tout = lireStock(CLE_JEU, {});
+  // pas de minute offerte au départ : le jeu s'ouvre seulement après une leçon réussie (v1.28.0)
+  const e = { meilleur: 0, resteMs: 0, bonusFinal: false, ...(tout[id] || {}) };
+  if (!Array.isArray(e.recompensees)) {
+    e.recompensees = leconsDe(id).filter((l) => etoilesDe(id, l.id) > 0).map((l) => l.id);
+    if (e.recompensees.length && !leconsARecompenser(id, e.recompensees).length) { e.resteMs = TEMPS_FINAL; e.bonusFinal = true; }
+    delete e.faites;                                        // ancien champ (v1.26.0 : séries en cours)
+    tout[id] = e;
+    ecrireStock(CLE_JEU, tout);
+  }
+  e.resteMs = Math.max(0, Math.min(e.resteMs, TEMPS_FINAL));
   return e;
 }
 function ecrireJeu(id, maj) {
@@ -1860,43 +1905,32 @@ function ecrireJeu(id, maj) {
   ecrireStock(CLE_JEU, tout);
 }
 /**
- * Appelé à la fin de chaque quiz. La leçon réussie (≥ 1 étoile) est notée ; dès que TOUTES les
- * étapes de sa série ont été réussies depuis la dernière recharge, 1 minute de jeu revient.
- * (Une leçon simple est une série d'une seule étape.) Renvoie vrai s'il y a eu recharge.
+ * Appelé à la fin de chaque quiz (AVANT d'enregistrer les étoiles). Renvoie :
+ *   null      -> rien de gagné (leçon ratée, ou déjà réussie avant : il faut en faire une nouvelle) ;
+ *   'lecon'   -> nouvelle leçon (ou étape) réussie : 1 minute de jeu ;
+ *   'final'   -> c'était la dernière leçon à faire : 3 minutes de jeu, et après on arrête.
  */
 function progresJeu(id, lecon, etoiles) {
-  if (!etoiles) return false;
+  if (!etoiles) return null;
   const e = etatJeuDe(id);
-  const faites = [...new Set([...e.faites, lecon.id])];
-  const serie = serieDe(id, lecon);
-  if (serie.every((l) => faites.includes(l.id))) {
-    // Série complète : 1 minute rechargée, et on repart de zéro pour la suivante
-    ecrireJeu(id, { resteMs: TEMPS_JEU, faites: [] });
-    return e.resteMs < TEMPS_JEU;
+  if (e.recompensees.includes(lecon.id)) return null;      // déjà faite : pas de temps en plus
+  const recompensees = [...e.recompensees, lecon.id];
+  if (!leconsARecompenser(id, recompensees).length) {
+    ecrireJeu(id, { recompensees, resteMs: TEMPS_FINAL, bonusFinal: true });
+    return 'final';
   }
-  ecrireJeu(id, { faites });
-  return false;
+  // (on garde un éventuel reste des 3 minutes finales, sinon on remet 1 minute)
+  ecrireJeu(id, { recompensees, resteMs: Math.max(e.resteMs, TEMPS_JEU), bonusFinal: false });
+  return 'lecon';
 }
 
-/** La série la plus avancée depuis la dernière recharge (pour l'écran « temps écoulé ») */
-function serieLaPlusAvancee(id) {
-  const faites = etatJeuDe(id).faites;
-  const deja = new Set();
-  let mieux = null;
-  for (const l of leconsDe(id).filter((x) => !estArchivee(id, x))) {
-    const serie = serieDe(id, l);
-    if (deja.has(serie[0].id)) continue;
-    deja.add(serie[0].id);
-    const n = serie.filter((x) => faites.includes(x.id)).length;
-    if (!mieux || n / serie.length > mieux.n / mieux.total) mieux = { nom: l.parcours || l.titre, n, total: serie.length };
-  }
-  return mieux;
-}
-/** Le message « comment regagner du temps » (+ où on en est) */
+/** Le message « comment regagner du temps » */
 function messageRecharge(id) {
-  const m = serieLaPlusAvancee(id);
-  return el('p', {}, 'Termine une ', el('b', {}, 'série complète'), ' (toutes les étapes d’un parcours, ou une leçon) pour gagner 1 minute de jeu 💪',
-    m && m.n ? el('small', { class: 'jeu-progres' }, `Presque : « ${m.nom} » ${m.n}/${m.total}`) : null);
+  const reste = leconsARecompenser(id, etatJeuDe(id).recompensees).length;
+  if (!reste) return el('p', {}, '🏆 Tu as terminé toutes tes leçons, bravo ! Le jeu reviendra quand une ',
+    el('b', {}, 'nouvelle leçon'), ' arrivera.');
+  return el('p', {}, 'Réussis une ', el('b', {}, 'nouvelle leçon'), ' (ou une nouvelle étape d’un parcours) pour gagner 1 minute de jeu 💪',
+    el('small', { class: 'jeu-progres' }, `Encore ${pluriel(reste, 'leçon')} à découvrir · tout finir = 3 minutes de jeu !`));
 }
 
 // 3 touches rapides sur le titre de la liste des leçons -> le jeu
@@ -1916,12 +1950,14 @@ function ouvrirJeu() {
   const chrono = el('span', { class: 'jeu-chrono' });
   const score = el('span', { class: 'jeu-score' });
   const message = el('div', { class: 'jeu-message' });
+  // Bandeau « dernière partie » : affiché quand le temps est écoulé pendant une partie (v1.28.0)
+  const bandeau = el('div', { class: 'jeu-derniere', hidden: '' }, '🏁 Dernière partie avant la reprise des révisions !');
   let fini = false;
   const fermer = () => { fini = true; fond.remove(); };
   const fond = el('div', { class: 'jeu-fond' },
     el('div', { class: 'jeu-barre' }, chrono, score,
       el('button', { class: 'feuille-fermer', 'aria-label': 'Fermer le jeu', onclick: fermer }, '✖')),
-    canvas, message);
+    bandeau, canvas, message);
   document.body.append(fond);
 
   // Plus de temps : écran « verrouillé » avec le meilleur score
@@ -1994,11 +2030,13 @@ function ouvrirJeu() {
   }
   function finDePartie(titre, hauteur) {
     const plusDeTemps = reste <= 0;
+    bandeau.hidden = true;
     message.replaceChildren(el('div', { class: 'gros-emoji' }, plusDeTemps ? '⏰' : hauteur > 10 ? '🏗️' : '💥'),
-      el('h2', {}, plusDeTemps ? 'Temps écoulé !' : titre),
+      el('h2', {}, plusDeTemps ? 'C’était la dernière partie !' : titre),
+      plusDeTemps && titre === '🎉 Nouveau record !' ? el('p', {}, '🎉 Et en plus, c’est un nouveau record !') : '',
       el('p', {}, 'Tour de ', el('b', {}, pluriel(hauteur, 'bloc')), ` · record : ${etatJeuDe(id).meilleur}`),
       plusDeTemps ? messageRecharge(id) : '',   // '' et pas null : replaceChildren écrirait « null »
-      plusDeTemps ? el('button', { class: 'btn-principal', onclick: fermer }, '📚 Aller réviser')
+      plusDeTemps ? el('button', { class: 'btn-principal', onclick: fermer }, '📚 Reprendre les révisions')
         : el('button', { class: 'btn-principal', onclick: (e) => { e.stopPropagation(); nouvellePartie(); } }, '🔁 Rejouer'));
     message.classList.add('visible');
     proteger(message);
@@ -2029,18 +2067,16 @@ function ouvrirJeu() {
       reste -= dt;
       // On sauvegarde le temps restant une fois par seconde (pas à chaque image)
       if (Math.ceil(reste / 1000) !== avant) ecrireJeu(id, { resteMs: Math.max(0, reste) });
-      if (reste <= 0) {
-        enCours = false;
-        const hauteur = tour.length - 1;
-        if (hauteur > etatJeuDe(id).meilleur) ecrireJeu(id, { meilleur: hauteur });
-        finDePartie('', hauteur);
-      }
+      // Temps écoulé PENDANT la partie : on ne la coupe pas (v1.28.0). On l'annonce comme
+      // « dernière partie » et elle continue jusqu'à ce que l'enfant rate la tour (voir perdu()).
+      if (reste <= 0 && bandeau.hidden) { bandeau.hidden = false; afficherBulle('Dernière partie !'); }
       mobile.x += mobile.sens * vitesse * (dt / 16);
       if (mobile.x > L - mobile.l / 3 && mobile.sens > 0) mobile.sens = -1;   // rebondit sur les bords
       if (mobile.x < -mobile.l * 2 / 3 && mobile.sens < 0) mobile.sens = 1;
     }
     const s = Math.max(0, Math.ceil(reste / 1000));
-    chrono.textContent = `⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    chrono.textContent = reste <= 0 && enCours ? '🏁 Dernière partie'
+      : `⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     score.textContent = `🧱 ${tour.length - 1} · 🏆 ${etatJeuDe(id).meilleur}`;
 
     // La caméra monte doucement avec la tour
@@ -2088,8 +2124,9 @@ function ouvrirJeu() {
 function cartesDe(liste) {
   const deja = new Set();
   return liste.map((l) => {
+    // 📦 archiver : seulement en mode parent (v1.28.0 : l'archivage est réservé aux parents)
     if (!l.parcours) return el('div', { class: 'ligne-lecon' }, carteLecon(l),
-      el('button', {
+      !modeParent() ? null : el('button', {
         class: 'parcours-archiver', title: 'Archiver cette leçon', 'aria-label': 'Archiver cette leçon',
         onclick: () => { archiverSerie(etat.enfant.id, l, true); afficherLecons(); toast('📦 Leçon archivée'); },
       }, '📦'));
@@ -2136,7 +2173,8 @@ function carteParcours(parcours, modules) {
       el('b', {}, parcours),
       faits === modules.length ? el('small', {}, '🏆 Terminé !') : null,
       // 📦 Archiver tout le parcours d'un coup (il va dans « Leçons archivées », d'où on peut le ressortir)
-      el('button', {
+      // — seulement en mode parent (v1.28.0)
+      !modeParent() ? null : el('button', {
         class: 'parcours-archiver', title: 'Archiver tout ce parcours', 'aria-label': 'Archiver tout ce parcours',
         onclick: () => {
           if (!confirm(`Archiver tout le parcours « ${parcours} » ? (on pourra le ressortir)`)) return;
@@ -2233,18 +2271,7 @@ function afficherLecon(lecon) {
       ? el('button', { class: 'btn-principal collant', onclick: () => aller(lancerQuiz, lecon) },
         `🚀 C'est parti ! (${pluriel(nb, 'question')})`)
       : el('p', { class: 'vide' }, 'Pas encore de questions pour cette leçon.'),
-    // 📦 Archiver : toute la SÉRIE (le parcours entier), pas seulement cette étape
-    etat.enfant ? el('button', {
-      class: 'btn-secondaire btn-archive',
-      onclick: () => {
-        const archiver = !estArchivee(etat.enfant.id, lecon);
-        archiverSerie(etat.enfant.id, lecon, archiver);
-        if (archiver) { toast(lecon.parcours ? '📦 Série archivée' : '📦 Leçon archivée'); history.back(); } // retour à la liste
-        else { afficherLecon(lecon); toast('📤 Remis dans ta liste'); }
-      },
-    }, estArchivee(etat.enfant.id, lecon)
-      ? (lecon.parcours ? '📤 Ressortir toute la série des archives' : '📤 Ressortir cette leçon des archives')
-      : (lecon.parcours ? `📦 Archiver toute la série « ${lecon.parcours} »` : '📦 Archiver cette leçon (je la connais !)')) : null,
+    // 📦 Archiver : depuis la v1.28.0, réservé aux parents -> le bouton est dans le guide du mode parent
     // 🛠️ Demander à Claude de retoucher la leçon (plus facile, plus court, une erreur…)
     etat.donnees.envoi?.url && etat.enfant ? el('button', {
       class: 'btn-secondaire btn-ajuster', onclick: () => ouvrirAjustement(lecon),
@@ -2465,8 +2492,9 @@ function afficherResultat(q) {
     const total = q.questions.length;
     const pct = Math.round((q.bons / total) * 100);
     const etoiles = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0;
-    // 🎮 jeu caché : une série complète = 1 minute rechargée
-    if (progresJeu(etat.enfant.id, q.lecon, etoiles)) setTimeout(() => toast('🎮 Série complète : 1 minute de jeu gagnée !'), 1200);
+    // 🎮 jeu caché : une NOUVELLE leçon (ou étape) réussie = 1 minute ; tout fini = 3 minutes (v1.28.0)
+    const gain = progresJeu(etat.enfant.id, q.lecon, etoiles);
+    if (gain) setTimeout(() => toast(gain === 'final' ? '🏆 Tout est fini : 3 minutes de jeu gagnées !' : '🎮 Nouvelle leçon réussie : 1 minute de jeu gagnée !'), 1200);
     enregistrerScore(etat.enfant.id, q.lecon.id, etoiles, pct,
       q.erreurs.map((a) => q.lecon.activites.indexOf(a)).filter((i) => i >= 0));
     q.premier = { bons: q.bons, total, etoiles };
@@ -2494,6 +2522,16 @@ function ecranDeuxiemeChance(q) {
 }
 
 // Écran final : étoiles (1er passage), bilan du rattrapage, rejouer
+/** 🎮 Après une leçon (ou une étape) : un bouton pour aller jouer, s'il reste du temps de jeu (v1.28.0) */
+function boutonJeuFinQuiz() {
+  if (!etat.enfant) return null;
+  const reste = etatJeuDe(etat.enfant.id).resteMs;
+  if (reste <= 0) return null;
+  const s = Math.ceil(reste / 1000);
+  return el('button', { class: 'btn-secondaire btn-jeu', onclick: ouvrirJeu },
+    `🎮 Jouer à La Tour (${s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`})`);
+}
+
 function ecranFinal(lecon, premier, rattrapage, erreursNonRevues = []) {
   const restantes = rattrapage ? rattrapage.restantes : erreursNonRevues;
   const messages = ['On recommence ? Tu vas y arriver 💪', 'Pas mal ! Encore un petit effort 🙂', 'Très bien ! 👏', 'Magnifique ! 🏆'];
@@ -2514,6 +2552,7 @@ function ecranFinal(lecon, premier, rattrapage, erreursNonRevues = []) {
       `⚽ Étape suivante : ${suivant.titre} ➜`) : null,
     el('button', { class: restantes.length || suivant ? 'btn-secondaire' : 'btn-principal', onclick: () => lancerQuiz(lecon) }, '🔄 Rejouer toute la leçon'),
     el('button', { class: 'btn-secondaire', onclick: () => history.back() }, '📖 Revenir à la fiche'),
+    boutonJeuFinQuiz(),
   ));
 
   son(premier.etoiles >= 2 ? 'fin' : 'petit');
@@ -2534,15 +2573,77 @@ function revoirErreurs(q) {
 // dessiner, et fin(reussi, bonneReponse) à appeler quand c'est répondu.
 
 // Énoncé de la question (les {{mots étrangers}} restent cliquables pour les écouter)
-function enonce(texte) {
-  return el('div', { class: 'enonce' }, el('p', {}, enrichir(texte)));
+/* ---- CONSIGNE ≠ PHRASE À COMPLÉTER (v1.28.0) ----
+   Avant, « Écris le mot qui manque : « de tous … » » s'affichait d'un seul bloc, tout en gras :
+   l'enfant ne voyait pas où finissait la consigne et où commençait la phrase à compléter.
+   Maintenant l'énoncé est affiché en deux parties bien différentes :
+     ✏️ la consigne  -> petite ligne grise (ce qu'il faut FAIRE) ;
+     la phrase       -> dans un encadré coloré, en gros (ce sur quoi on TRAVAILLE) ;
+     (l'indice)      -> en petit sous la phrase, ex. « (venir, au passé simple) ».
+   Deux façons d'y arriver :
+   1. dans lecons.json, un QCM ou une saisie peut avoir "consigne" ET "question" :
+        { "type": "qcm", "consigne": "Choisis le bon pronom", "question": "… mangeons une pomme.", … }
+      -> la consigne est la consigne, la question est la phrase (c'est ce que fait le robot désormais) ;
+   2. pour les anciennes leçons, decouperEnonce() devine le découpage tout seul (voir ci-dessous). */
+
+/** Essaie de couper un énoncé en { consigne, phrase, indice }. Renvoie null si ce n'est pas
+    une phrase à compléter (une simple question « Combien font 7 × 8 ? » reste d'un seul bloc). */
+function decouperEnonce(texte) {
+  const s = String(texte ?? '').trim();
+  const aTrou = (t) => /…|\.\.\.|_{2,}/.test(t);          // la phrase contient un trou à remplir
+  const enleverParentheses = (t) => t.replace(/^\(|\)$/g, '').trim();
+  // Cas 1 : la phrase seule entre guillemets, avec éventuellement un indice entre parenthèses
+  //   « La nuit … » (venir, au passé simple)   ->  consigne « Complète la phrase », indice « venir, au passé simple »
+  let m = s.match(/^«\s*([^»]+?)\s*»\s*(\([^)]*\))?\s*$/);
+  if (m) {
+    if (!aTrou(m[1]) && !m[2]) return null;
+    return { consigne: aTrou(m[1]) ? 'Complète la phrase' : '', phrase: m[1], indice: m[2] ? enleverParentheses(m[2]) : '' };
+  }
+  // Cas 2 : « consigne : phrase » — la consigne est courte (≤ 60 signes, sans guillemets ni {{mot}})
+  //   et la phrase a un trou (…) ou est entre guillemets.
+  //   « Écris le mot qui manque : « de tous … » (= de toutes les directions) »
+  //   « Complète : They … children. (BE) »   « C'est un nombre : o… »
+  m = s.match(/^([^:«»{}?]{2,60}?)\s*:\s*(.+)$/);
+  if (m && (aTrou(m[2]) || m[2].startsWith('«'))) {
+    let phrase = m[2], indice = '', question = '';
+    const guillemets = phrase.match(/^«\s*([^»]+?)\s*»\s*(.*)$/);
+    if (guillemets) {
+      phrase = guillemets[1];
+      // après la phrase : (un indice entre parenthèses) ou une vraie question
+      //   « Lis : « Le loup joue avec la poule. » Avec qui joue le loup ? »
+      if (guillemets[2].startsWith('(')) indice = guillemets[2]; else question = guillemets[2];
+    }
+    else {
+      const parentheses = phrase.match(/^(.*?)\s*(\([^)]*\))$/);   // « They … children. (BE) »
+      if (parentheses) { phrase = parentheses[1]; indice = parentheses[2]; }
+    }
+    return { consigne: m[1].trim(), phrase, indice: enleverParentheses(indice), question };
+  }
+  return null;
+}
+
+/** L'énoncé d'une question. consigne = "consigne" écrite à part dans lecons.json (facultatif). */
+function enonce(texte, consigne) {
+  const d = consigne ? { consigne, phrase: texte, indice: '' } : decouperEnonce(texte);
+  if (!d) return el('div', { class: 'enonce' }, el('p', {}, enrichir(texte)));
+  return el('div', { class: 'enonce enonce-double' },
+    d.consigne ? el('p', { class: 'enonce-consigne' }, '✏️ ', enrichir(d.consigne)) : null,
+    el('p', { class: 'enonce-phrase' }, enrichir(d.phrase)),
+    d.indice ? el('p', { class: 'enonce-indice' }, '💡 ', enrichir(d.indice)) : null,
+    d.question ? el('p', { class: 'enonce-question' }, enrichir(d.question)) : null);
+}
+
+/** Une consigne seule (texte à trous, paires, ordre, carte) : le contenu à travailler
+    (la phrase à trous, les tuiles…) est affiché à part, dans son propre encadré. */
+function enonceConsigne(texte) {
+  return el('div', { class: 'enonce enonce-double' }, el('p', { class: 'enonce-consigne' }, '✏️ ', enrichir(texte)));
 }
 
 const ACTIVITES = {
 
   /* QCM — "choix": la PREMIÈRE proposition est la bonne (l'appli mélange) */
   qcm(act, zone, fin) {
-    zone.append(enonce(act.question));
+    zone.append(enonce(act.question, act.consigne));
     const bonne = String(act.choix[0]);
     const boutons = melanger(act.choix.map(String)).map((texte, k) =>
       el('button', {
@@ -2581,7 +2682,7 @@ const ACTIVITES = {
      Majuscules et ponctuation ne comptent pas. Les accents non plus,
      sauf si l'activité contient "strict": true (orthographe exigée). */
   saisie(act, zone, fin) {
-    zone.append(enonce(act.question));
+    zone.append(enonce(act.question, act.consigne));
     const acceptees = [].concat(act.reponse).map(String);
     const queDesChiffres = acceptees.every((r) => /^[\d\s.,-]+$/.test(r));
     const champ = el('input', {
@@ -2656,7 +2757,7 @@ const ACTIVITES = {
       fin(ok, morceaux.join(''));
     }
 
-    zone.append(enonce(act.consigne || 'Complète avec les bonnes étiquettes'),
+    zone.append(enonceConsigne(act.consigne || 'Complète avec les bonnes étiquettes'),
       phrase, el('div', { class: 'banque' }, etiquettes), bouton);
   },
 
@@ -2664,7 +2765,7 @@ const ACTIVITES = {
      Toucher un élément à gauche puis son partenaire à droite.
      Réussi si aucune erreur en chemin. */
   paires(act, zone, fin) {
-    zone.append(enonce(act.consigne || 'Associe chaque élément à son partenaire'));
+    zone.append(enonceConsigne(act.consigne || 'Associe chaque élément à son partenaire'));
     let choisi = null; // bouton de gauche sélectionné
     let erreurs = 0;
     let trouvees = 0;
@@ -2717,7 +2818,7 @@ const ACTIVITES = {
 
   /* REMETTRE DANS L'ORDRE — "elements": écrits dans le BON ordre (l'appli mélange) */
   ordre(act, zone, fin) {
-    zone.append(enonce(act.consigne || 'Remets dans le bon ordre'));
+    zone.append(enonceConsigne(act.consigne || 'Remets dans le bon ordre'));
     const ligne = el('ol', { class: 'ligne-ordre' });
     const reserve = el('div', { class: 'banque' });
     let fini = false;
@@ -2769,7 +2870,7 @@ const ACTIVITES = {
     },
       el('div', { class: 'face recto' }, el('span', {}, enrichir(act.recto)), el('small', {}, 'Touche pour retourner')),
       el('div', { class: 'face verso' }, el('span', {}, enrichir(act.verso))));
-    zone.append(enonce(act.consigne || 'Réfléchis, puis retourne la carte'), carte, boutons);
+    zone.append(enonceConsigne(act.consigne || 'Réfléchis, puis retourne la carte'), carte, boutons);
   },
 };
 
