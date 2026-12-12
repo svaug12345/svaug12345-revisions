@@ -3,6 +3,13 @@
 Appli Android (PWA) pour réviser les leçons des enfants en s'amusant.
 Hébergée sur GitHub Pages, comme Lecteur QR.
 
+## En bref
+
+- **En ligne** : https://baiji.fr/svaug12345-revisions/ (GitHub Pages), et sur le Play Store sous forme de TWA (voir « Appli Android »).
+- **Technologies** : HTML, CSS et JavaScript sans étape de compilation (PWA avec `sw.js` pour le hors-ligne) ; dossier `android/` en Java/Gradle pour l'enveloppe Play Store ; `worker/` en JavaScript sur Cloudflare Workers (la « boîte aux lettres » des photos de leçons) ; `outils/` en Python pour fabriquer les sons.
+- **Essayer sur son ordinateur** : à la racine du dépôt, lancer `python -m http.server 8000` puis ouvrir http://localhost:8000/ (un double-clic sur `index.html` ne suffit pas, le mode hors-ligne a besoin d'un serveur).
+- **Mise en ligne** : tout ce qui arrive sur `main` est publié par GitHub Pages. Les demandes de leçons arrivent dans le dépôt privé `revisions-demandes`.
+
 ## Les fichiers
 
 | Fichier | Rôle | On y touche ? |
