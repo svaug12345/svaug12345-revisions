@@ -8,3 +8,8 @@ android/local.properties
 *.keystore
 *.jks.base64
 play*.json
+# Caches Python (recréés à chaque lancement des outils) et fichiers du système
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
